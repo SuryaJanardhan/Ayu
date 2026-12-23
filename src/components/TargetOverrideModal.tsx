@@ -10,6 +10,33 @@ interface TargetOverrideModalProps {
   onRefresh: () => void;
 }
 
+const BASELINE_TARGETS_KEY = 'ayu_baseline_targets_v1';
+
+export function getBaselineTargets(): Omit<DailyTargets, 'date' | 'is_override'> {
+  const defaults = {
+    target_calories: 2200,
+    target_protein_g: 160,
+    target_carbs_g: 220,
+    target_fat_g: 70,
+    target_water_ml: 3000,
+  };
+  try {
+    if (typeof localStorage === 'undefined') return defaults;
+    const raw = localStorage.getItem(BASELINE_TARGETS_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      target_calories: Number(parsed.target_calories) || defaults.target_calories,
+      target_protein_g: Number(parsed.target_protein_g) || defaults.target_protein_g,
+      target_carbs_g: Number(parsed.target_carbs_g) || defaults.target_carbs_g,
+      target_fat_g: Number(parsed.target_fat_g) || defaults.target_fat_g,
+      target_water_ml: Number(parsed.target_water_ml) || defaults.target_water_ml,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 export const TargetOverrideModal: React.FC<TargetOverrideModalProps> = ({
   currentDate,
   targets,
@@ -23,13 +50,23 @@ export const TargetOverrideModal: React.FC<TargetOverrideModalProps> = ({
   const [water, setWater] = useState(String(targets.target_water_ml || 3000));
 
   const handleSave = async (isOverride: boolean) => {
-    await db.daily_targets.put({
-      date: currentDate,
+    const nextTargets = {
       target_calories: parseFloat(calories) || 2200,
       target_protein_g: parseFloat(protein) || 160,
       target_carbs_g: parseFloat(carbs) || 220,
       target_fat_g: parseFloat(fat) || 70,
       target_water_ml: parseFloat(water) || 3000,
+    };
+
+    try {
+      localStorage.setItem(BASELINE_TARGETS_KEY, JSON.stringify(nextTargets));
+    } catch {
+      // Ignore storage error
+    }
+
+    await db.daily_targets.put({
+      date: currentDate,
+      ...nextTargets,
       is_override: isOverride,
     });
     onRefresh();
@@ -37,6 +74,11 @@ export const TargetOverrideModal: React.FC<TargetOverrideModalProps> = ({
   };
 
   const handleResetToDefault = async () => {
+    try {
+      localStorage.removeItem(BASELINE_TARGETS_KEY);
+    } catch {
+      // Ignore storage error
+    }
     await db.daily_targets.put({
       date: currentDate,
       target_calories: 2200,
@@ -53,13 +95,13 @@ export const TargetOverrideModal: React.FC<TargetOverrideModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm bg-cream-100 border border-cream-200 rounded-3xl p-5 shadow-2xl"
+        className="full-screen-sheet w-full max-w-[430px] max-h-[90dvh] rounded-t-3xl bg-cream-100 p-5 shadow-2xl flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 shrink-0">
           <div>
             <h3 className="text-lg font-extrabold text-ink">Targets</h3>
             <span className="text-xs font-mono text-ink-mute">{currentDate}</span>
@@ -72,7 +114,7 @@ export const TargetOverrideModal: React.FC<TargetOverrideModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-3 mb-5">
+        <div className="min-h-0 overflow-y-auto space-y-3 mb-5">
           {/* Calories */}
           <div className="bg-white rounded-2xl p-3 border border-cream-200 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -137,7 +179,7 @@ export const TargetOverrideModal: React.FC<TargetOverrideModalProps> = ({
           </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 shrink-0">
           {targets.is_override && (
             <button
               onClick={handleResetToDefault}

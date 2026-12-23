@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Camera,
   TrendingDown,
@@ -11,9 +11,8 @@ import {
   Droplets,
   Dumbbell,
 } from 'lucide-react';
-import { DailyBiometrics, DailyTargets, MealLog, ProgressPhoto, WorkoutSession } from '../types';
+import { DailyBiometrics, DailyTargets, MealLog, WorkoutSession } from '../types';
 import { db } from '../db';
-import { compressImage } from '../utils/imageOptimizer';
 import { getTodayDateString, shiftDate } from '../utils/date';
 
 interface ProgressScreenProps {
@@ -38,30 +37,18 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
   historicalWeights,
 }) => {
   const [range, setRange] = useState<'7d' | '30d'>('7d');
-  const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
   const [meals, setMeals] = useState<MealLog[]>([]);
   const [bioList, setBioList] = useState<DailyBiometrics[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [target, setTarget] = useState<DailyTargets | undefined>(undefined);
 
-  const [isUploading, setIsUploading] = useState(false);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newLabel, setNewLabel] = useState('Weekly Check-in');
-  const [newWeight, setNewWeight] = useState(
-    biometrics?.weight_kg ? String(biometrics.weight_kg) : ''
-  );
-  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   const loadAllStats = async () => {
-    const [photoRows, mealRows, bioRows, sessionRows, targetRow] = await Promise.all([
-      db.progress_photos.orderBy('created_at').toArray(),
+    const [mealRows, bioRows, sessionRows, targetRow] = await Promise.all([
       db.meal_logs.toArray(),
       db.daily_biometrics.toArray(),
       db.workout_sessions.toArray(),
       db.daily_targets.get(currentDate),
     ]);
-    setPhotos(photoRows);
     setMeals(mealRows);
     setBioList(bioRows);
     setSessions(sessionRows);
@@ -97,7 +84,7 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
 
     if (range === '7d') {
       return perDay.map((d) => ({
-        label: new Date(`${d.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'narrow' }),
+        label: new Date(`${d.date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
         calories: d.calories,
         waterL: Number(d.waterL.toFixed(2)),
         workoutMin: d.workoutMin,
@@ -169,43 +156,6 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
       .join(' ');
   }, [recentWeights]);
 
-  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploading(true);
-    try {
-      const compressed = await compressImage(file, 600, 800, 0.75);
-      setPreviewPhoto(compressed);
-    } catch (err) {
-      console.error('Photo optimization failed:', err);
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleSaveProgressPhoto = async () => {
-    if (!previewPhoto) return;
-    await db.progress_photos.add({
-      date: getTodayDateString(),
-      label: newLabel.trim() || 'Check-in',
-      weight_kg: parseFloat(newWeight) || currentWeight,
-      image_url: previewPhoto,
-      created_at: new Date().toISOString(),
-    });
-    setPreviewPhoto(null);
-    setShowAddModal(false);
-    await loadAllStats();
-  };
-
-  const handleDeletePhoto = async (id?: number) => {
-    if (!id) return;
-    await db.progress_photos.delete(id);
-    await loadAllStats();
-  };
-
-  const beforePhoto = photos[0];
-  const afterPhoto = photos.length > 1 ? photos[photos.length - 1] : photos[0];
-
   return (
     <div className="flex flex-col gap-3.5 pb-2">
       {/* Header + Range Toggle */}
@@ -230,6 +180,12 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
           </button>
         </div>
       </div>
+
+      <p className="px-1 text-xs font-medium text-ink-mute">
+        {new Date(`${shiftDate(currentDate, range === '7d' ? -6 : -29)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+        {' – '}
+        {new Date(`${currentDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+      </p>
 
       {/* Calories Intake Bar Chart */}
       <div className="bg-white rounded-3xl p-4 border border-cream-200 shadow-card">
@@ -405,152 +361,6 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
         </div>
       </div>
 
-      {/* Before / After Photo Progression */}
-      <div>
-        <div className="flex justify-between items-center mb-2 px-1">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-ink-mute">
-            Before · After ({photos.length} photos)
-          </h3>
-          <span className="text-[10px] font-mono text-coral font-bold">Local Vault</span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="h-40 rounded-3xl overflow-hidden bg-cream-100 border border-cream-200 relative flex items-center justify-center shadow-card">
-            {beforePhoto ? (
-              <img src={beforePhoto.image_url} alt={beforePhoto.label} className="w-full h-full object-cover" />
-            ) : (
-              <User size={48} className="text-ink/30" />
-            )}
-            <em className="absolute bottom-2.5 left-2.5 bg-ink/80 backdrop-blur-xs text-white not-italic text-[10px] font-bold px-2 py-0.5 rounded-xl">
-              {beforePhoto ? `${beforePhoto.date.slice(5)} · ${beforePhoto.weight_kg}kg` : 'Initial'}
-            </em>
-          </div>
-
-          <div className="h-40 rounded-3xl overflow-hidden bg-cream-100 border border-cream-200 relative flex items-center justify-center shadow-card">
-            {afterPhoto ? (
-              <img src={afterPhoto.image_url} alt={afterPhoto.label} className="w-full h-full object-cover" />
-            ) : (
-              <User size={48} className="text-coral/40" />
-            )}
-            <em className="absolute bottom-2.5 left-2.5 bg-coral text-white not-italic text-[10px] font-bold px-2 py-0.5 rounded-xl">
-              {afterPhoto ? `Today · ${afterPhoto.weight_kg}kg` : 'Today'}
-            </em>
-            {photos.length > 2 && (
-              <button
-                onClick={() => handleDeletePhoto(afterPhoto?.id)}
-                className="absolute top-2 right-2 p-1.5 rounded-full bg-ink/60 text-white hover:bg-rose transition-colors"
-                title="Delete photo"
-              >
-                <Trash2 size={12} />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Add Progress Photo CTA */}
-      <button
-        onClick={() => setShowAddModal(true)}
-        className="w-full py-3 bg-coral-light hover:bg-coral text-coral hover:text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-card transition-all active:scale-[0.99]"
-      >
-        <Camera size={16} />
-        <span>Add progress photo</span>
-      </button>
-
-      {/* Upload Modal */}
-      {showAddModal && (
-        <div
-          onClick={() => {
-            setPreviewPhoto(null);
-            setShowAddModal(false);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm bg-white border border-cream-200 rounded-3xl p-5 shadow-2xl flex flex-col gap-3"
-          >
-            <b className="text-base font-bold text-ink">Add Progress Photo</b>
-            <div className="h-48 rounded-2xl bg-cream-100 border border-dashed border-cream-200 flex flex-col items-center justify-center relative overflow-hidden">
-              {previewPhoto ? (
-                <img src={previewPhoto} alt="Preview" className="w-full h-full object-cover" />
-              ) : (
-                <div className="flex flex-col items-center p-4 text-center gap-2.5">
-                  <span className="text-xs font-bold text-ink">
-                    {isUploading ? 'Optimizing photo...' : 'Capture or Pick Photo'}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <label className="px-3.5 py-2 rounded-xl bg-coral text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs">
-                      <Camera size={15} />
-                      <span>Take Photo</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={handlePhotoSelect}
-                        className="hidden"
-                      />
-                    </label>
-                    <label className="px-3.5 py-2 rounded-xl bg-white border border-cream-200 text-ink text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs">
-                      <Upload size={15} className="text-coral" />
-                      <span>Gallery</span>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoSelect}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div>
-              <label className="text-[10px] font-bold uppercase text-ink-mute block mb-1">
-                Check-in Label
-              </label>
-              <input
-                type="text"
-                value={newLabel}
-                onChange={(e) => setNewLabel(e.target.value)}
-                className="w-full bg-cream-100 border border-cream-200 rounded-xl px-3 py-1.5 text-xs text-ink font-semibold"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] font-bold uppercase text-ink-mute block mb-1">
-                Weight (kg)
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                value={newWeight}
-                onChange={(e) => setNewWeight(e.target.value)}
-                className="w-full bg-cream-100 border border-cream-200 rounded-xl px-3 py-1.5 text-xs text-ink font-mono font-bold"
-              />
-            </div>
-            <div className="flex gap-2 mt-2">
-              <button
-                onClick={() => {
-                  setPreviewPhoto(null);
-                  setShowAddModal(false);
-                }}
-                className="flex-1 py-2.5 bg-cream-100 text-ink-mute font-bold rounded-xl text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveProgressPhoto}
-                disabled={!previewPhoto}
-                className="flex-1 py-2.5 bg-coral text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 disabled:opacity-50"
-              >
-                <Check size={14} />
-                <span>Save to Vault</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

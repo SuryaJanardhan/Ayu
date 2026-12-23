@@ -25,6 +25,10 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "preview-sounds": {
+      "extends": "preview",
+      "autoIncrement": true
     }
   },
   "submit": {

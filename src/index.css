@@ -67,3 +67,27 @@ input[type="radio"] {
 .animate-aura-wave {
   animation: auraWave 420ms ease-out forwards;
 }
+
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.full-screen-sheet {
+  animation: sheetSlideUp 250ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .full-screen-sheet { animation: none; }
+}
+
+.settings-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.settings-scroll::-webkit-scrollbar { display: none; }
+
+@keyframes activityIsland {
+  0% { opacity: 0; transform: translateY(-140%) scale(.85); }
+  12%, 86% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-140%) scale(.9); }
+}
+.activity-island { animation: activityIsland 2300ms cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .activity-island { animation: none; } }

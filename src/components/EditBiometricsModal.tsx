@@ -65,8 +65,8 @@ export const EditBiometricsModal: React.FC<EditBiometricsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-sm">
-      <div className="w-full max-w-sm bg-white border border-cream-200 rounded-3xl p-5 shadow-2xl">
+    <div onClick={onClose} className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm">
+      <div onClick={(event) => event.stopPropagation()} className="full-screen-sheet w-full max-w-[430px] bg-white border border-cream-200 rounded-t-3xl p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-ink">Update Biometrics</h3>

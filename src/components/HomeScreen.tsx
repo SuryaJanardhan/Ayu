@@ -1,4 +1,5 @@
 import React from 'react';
+import { DailyMeals } from './DailyMeals';
 import { Footprints, Moon, Heart, Check, Edit3, ChevronRight } from 'lucide-react';
 import { DailyTargets, MealLog, DailyBiometrics } from '../types';
 import { formatDateDisplay } from '../utils/date';
@@ -12,6 +13,7 @@ interface HomeScreenProps {
   historicalWeights: { date: string; weight: number; moving_avg: number }[];
   onOpenEditBiometrics: () => void;
   onNavigateMeals: () => void;
+  onOpenQuickSnap: () => void;
   onNavigateProgress: () => void;
   onRefresh: () => void;
 }
@@ -24,6 +26,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   historicalWeights,
   onOpenEditBiometrics,
   onNavigateMeals,
+  onOpenQuickSnap,
   onNavigateProgress,
   onRefresh,
 }) => {
@@ -317,6 +320,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <span className="text-xs font-mono text-ink-mute">No trend</span>
         )}
       </button>
+      <DailyMeals currentDate={currentDate} mealLogs={mealLogs} onOpenQuickSnap={onOpenQuickSnap} onRefresh={onRefresh} />
     </div>
   );
 };

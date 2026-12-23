@@ -8,6 +8,7 @@ import {
   DailyBiometrics,
   ProgressPhoto,
   WeeklySnapshot,
+  PendingMealSync,
 } from '../types';
 import { compressSnapshotData, decompressSnapshotData } from '../utils/compression';
 import { getTodayDateString } from '../utils/date';
@@ -21,6 +22,7 @@ export class AyuDatabase extends Dexie {
   daily_biometrics!: Table<DailyBiometrics, string>;
   progress_photos!: Table<ProgressPhoto, number>;
   weekly_snapshots!: Table<WeeklySnapshot, number>;
+  pending_meal_syncs!: Table<PendingMealSync, number>;
 
   constructor() {
     super('ayu_database');
@@ -34,6 +36,18 @@ export class AyuDatabase extends Dexie {
       daily_biometrics: '&date, updated_at',
       progress_photos: '++id, date, created_at',
       weekly_snapshots: '++id, snapshot_date, created_at',
+    });
+
+    this.version(3).stores({
+      meal_cache: '&normalized_phrase, last_used_at, hit_count',
+      meal_logs: '++id, date, meal_type, logged_at',
+      workout_templates: '&id, name, category',
+      workout_sessions: '++id, template_id, date, started_at',
+      daily_targets: '&date, is_override',
+      daily_biometrics: '&date, updated_at',
+      progress_photos: '++id, date, created_at',
+      weekly_snapshots: '++id, snapshot_date, created_at',
+      pending_meal_syncs: '++id, date, status, created_at',
     });
   }
 }
@@ -74,6 +88,32 @@ export async function createWeeklySnapshot(customLabel?: string): Promise<Weekly
   const id = await db.weekly_snapshots.add(snapshot);
   snapshot.id = id;
   return snapshot;
+}
+
+/**
+ * Automatically creates a compressed weekly snapshot if none exists or >= 7 days
+ * have elapsed since the latest snapshot.
+ */
+export async function ensureWeeklySnapshotIfDue(): Promise<boolean> {
+  try {
+    const latest = await db.weekly_snapshots.orderBy('snapshot_date').reverse().first();
+    const today = getTodayDateString();
+    if (!latest) {
+      await createWeeklySnapshot(`Auto Weekly Snapshot · ${today}`);
+      return true;
+    }
+
+    const lastTime = new Date(`${latest.snapshot_date}T00:00:00Z`).getTime();
+    const todayTime = new Date(`${today}T00:00:00Z`).getTime();
+    const diffDays = (todayTime - lastTime) / (1000 * 60 * 60 * 24);
+    if (diffDays >= 7) {
+      await createWeeklySnapshot(`Auto Weekly Snapshot · ${today}`);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -170,7 +210,7 @@ export async function getMainStorageTelemetry() {
 
 export async function exportAyuDatabase() {
   const data = {
-    version: 2,
+    version: 3,
     exported_at: new Date().toISOString(),
     meal_cache: await db.meal_cache.toArray(),
     meal_logs: await db.meal_logs.toArray(),
@@ -180,13 +220,14 @@ export async function exportAyuDatabase() {
     daily_biometrics: await db.daily_biometrics.toArray(),
     progress_photos: await db.progress_photos.toArray(),
     weekly_snapshots: await db.weekly_snapshots.toArray(),
+    pending_meal_syncs: await db.pending_meal_syncs.toArray(),
   };
   return JSON.stringify(data, null, 2);
 }
 
 export async function importAyuDatabase(jsonString: string) {
   const parsed = JSON.parse(jsonString);
-  if (!parsed || (parsed.version !== 1 && parsed.version !== 2)) {
+  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3)) {
     throw new Error('Invalid or unsupported backup format.');
   }
 
@@ -201,6 +242,7 @@ export async function importAyuDatabase(jsonString: string) {
       db.daily_biometrics,
       db.progress_photos,
       db.weekly_snapshots,
+      db.pending_meal_syncs,
     ],
     async () => {
       if (parsed.meal_cache) {
@@ -234,6 +276,10 @@ export async function importAyuDatabase(jsonString: string) {
       if (parsed.weekly_snapshots) {
         await db.weekly_snapshots.clear();
         await db.weekly_snapshots.bulkPut(parsed.weekly_snapshots);
+      }
+      if (parsed.pending_meal_syncs) {
+        await db.pending_meal_syncs.clear();
+        await db.pending_meal_syncs.bulkPut(parsed.pending_meal_syncs);
       }
     }
   );

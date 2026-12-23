@@ -1,6 +1,18 @@
+export interface MealPlateItem {
+  name: string;
+  quantity: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
 export interface MealCacheItem {
+  ai_model?: string;
   normalized_phrase: string;
   display_name: string;
+  quantity?: string;
+  items?: MealPlateItem[];
   calories: number;
   protein_g: number;
   carbs_g: number;
@@ -12,11 +24,14 @@ export interface MealCacheItem {
 }
 
 export interface MealLog {
+  ai_model?: string;
   id?: number;
   date: string; // YYYY-MM-DD
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   raw_phrase: string;
   display_name: string;
+  quantity?: string;
+  items?: MealPlateItem[];
   calories: number;
   protein_g: number;
   carbs_g: number;
@@ -24,6 +39,39 @@ export interface MealLog {
   logged_at: string;
   was_cached?: boolean;
   image_url?: string;
+}
+
+export type PendingMealSyncStatus =
+  | 'queued'
+  | 'processing'
+  | 'pending_offline'
+  | 'failed_ai'
+  | 'failed_parse';
+
+export interface PendingMealSync {
+  id?: number;
+  date: string; // YYYY-MM-DD
+  meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  mode: 'photo' | 'label' | 'text';
+  raw_phrase: string;
+  image_url?: string;
+  status: PendingMealSyncStatus;
+  error_message?: string;
+  retry_count?: number;
+  next_retry_at?: string;
+  created_at: string;
+  last_attempt_at?: string;
+}
+
+export interface NotificationRule {
+  id: string;
+  emoji: string;
+  title: string;
+  body: string;
+  hour: number; // 0-23
+  minute: number; // 0-59
+  enabled: boolean;
+  isCustom?: boolean;
 }
 
 export interface ExerciseSet {
@@ -84,6 +132,7 @@ export interface DailyBiometrics {
   sleep_hours?: number;
   sleep_is_manual: boolean;
   steps?: number;
+  steps_is_manual?: boolean;
   resting_hr?: number;
   water_ml: number;
   updated_at: string;

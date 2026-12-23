@@ -7,6 +7,7 @@ interface BottomNavigationProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
   onOpenQuickSnap: () => void;
+  pendingQueueCount?: number;
 }
 
 const LEFT_TABS: { id: TabType; label: string; icon: LucideIcon; slot: number }[] = [
@@ -30,11 +31,13 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   activeTab,
   onTabChange,
   onOpenQuickSnap,
+  pendingQueueCount = 0,
 }) => {
   const activeSlot = TAB_SLOT[activeTab];
 
   const renderTab = ({ id, label, icon: Icon }: { id: TabType; label: string; icon: LucideIcon }) => {
     const isActive = activeTab === id;
+    const showBadge = id === 'meals' && pendingQueueCount > 0;
     return (
       <button
         key={id}
@@ -43,7 +46,20 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           isActive ? 'text-white font-bold' : 'text-ink-mute hover:text-ink font-medium'
         }`}
       >
-        <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
+        <div className="relative">
+          <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
+          {showBadge && (
+            <span
+              className={`absolute -top-1 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full text-[9px] font-extrabold flex items-center justify-center border ${
+                isActive
+                  ? 'bg-white text-coral border-coral'
+                  : 'bg-sun text-ink border-white'
+              }`}
+            >
+              {pendingQueueCount}
+            </span>
+          )}
+        </div>
         <span className="text-[10px] leading-tight mt-0.5 tracking-tight">{label}</span>
       </button>
     );

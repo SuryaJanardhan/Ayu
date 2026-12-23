@@ -14,6 +14,7 @@ export async function initializeDatabaseSeed(force = false) {
       db.workout_sessions.clear(),
       db.progress_photos.clear(),
       db.weekly_snapshots.clear(),
+      db.pending_meal_syncs.clear(),
     ]);
   }
 

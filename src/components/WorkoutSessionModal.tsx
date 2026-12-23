@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Check, Timer, Sparkles } from 'lucide-react';
-import { WorkoutTemplate, WorkoutSession, ExerciseSet } from '../types';
+import { X, Plus, Check, Sparkles, Trash2 } from 'lucide-react';
+import { WorkoutTemplate, ExerciseSet } from '../types';
 import { db } from '../db';
+import { getExerciseReferenceImage } from '../utils/exerciseVisuals';
 
 interface WorkoutSessionModalProps {
   currentDate: string;
@@ -16,10 +17,9 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
   onClose,
   onRefresh,
 }) => {
-  const [sessionName, setSessionName] = useState(template ? template.name : 'Custom Strength Workout');
-  const [durationMinutes, setDurationMinutes] = useState(45);
-  const [rpe, setRpe] = useState(8);
-  const [notes, setNotes] = useState('');
+  const [sessionName, setSessionName] = useState(
+    template ? template.name : 'Custom Strength Workout'
+  );
   const [memoryLoaded, setMemoryLoaded] = useState(false);
 
   interface LocalExercise {
@@ -28,28 +28,17 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
   }
 
   const [exercises, setExercises] = useState<LocalExercise[]>([]);
-  const [timerSeconds, setTimerSeconds] = useState<number | null>(null);
-
-  useEffect(() => {
-    let interval: any = null;
-    if (timerSeconds !== null && timerSeconds > 0) {
-      interval = setInterval(() => {
-        setTimerSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : null));
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [timerSeconds]);
 
   useEffect(() => {
     async function loadPreviousMemory() {
       if (!template) {
         setExercises([
           {
-            name: 'Exercise 1',
+            name: 'Barbell Bench Press',
             sets: [
-              { set_number: 1, weight_kg: 60, reps: 10, rpe: 7 },
-              { set_number: 2, weight_kg: 60, reps: 10, rpe: 8 },
-              { set_number: 3, weight_kg: 60, reps: 8, rpe: 9 },
+              { set_number: 1, weight_kg: 60, reps: 10 },
+              { set_number: 2, weight_kg: 60, reps: 10 },
+              { set_number: 3, weight_kg: 60, reps: 8 },
             ],
           },
         ]);
@@ -70,7 +59,6 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
               set_number: idx + 1,
               weight_kg: s.weight_kg,
               reps: s.reps,
-              rpe: s.rpe || 8,
             })),
           }))
         );
@@ -83,7 +71,6 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
               set_number: idx + 1,
               weight_kg: ex.default_weight_kg || 50,
               reps: ex.default_reps || 10,
-              rpe: 8,
             })),
           }))
         );
@@ -93,17 +80,43 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
     loadPreviousMemory();
   }, [template]);
 
+  const handleAddExercise = () => {
+    setExercises((prev) => [
+      ...prev,
+      {
+        name: 'New Exercise',
+        sets: [
+          { set_number: 1, weight_kg: 20, reps: 10 },
+          { set_number: 2, weight_kg: 20, reps: 10 },
+          { set_number: 3, weight_kg: 20, reps: 10 },
+        ],
+      },
+    ]);
+  };
+
+  const handleUpdateExerciseName = (exIndex: number, name: string) => {
+    setExercises((prev) => {
+      const copy = [...prev];
+      copy[exIndex] = { ...copy[exIndex], name };
+      return copy;
+    });
+  };
+
+  const handleRemoveExercise = (exIndex: number) => {
+    setExercises((prev) => prev.filter((_, i) => i !== exIndex));
+  };
+
   const handleAddSet = (exIndex: number) => {
     setExercises((prev) => {
       const copy = [...prev];
-      const targetEx = copy[exIndex];
+      const targetEx = { ...copy[exIndex], sets: [...copy[exIndex].sets] };
       const lastSet = targetEx.sets[targetEx.sets.length - 1];
       targetEx.sets.push({
         set_number: targetEx.sets.length + 1,
         weight_kg: lastSet ? lastSet.weight_kg : 50,
         reps: lastSet ? lastSet.reps : 10,
-        rpe: 8,
       });
+      copy[exIndex] = targetEx;
       return copy;
     });
   };
@@ -116,21 +129,23 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
   ) => {
     setExercises((prev) => {
       const copy = [...prev];
-      copy[exIndex].sets[setIndex][field] = value;
+      const setsCopy = [...copy[exIndex].sets];
+      setsCopy[setIndex] = { ...setsCopy[setIndex], [field]: value };
+      copy[exIndex] = { ...copy[exIndex], sets: setsCopy };
       return copy;
     });
   };
 
   const handleSaveSession = async () => {
+    const now = new Date().toISOString();
     await db.workout_sessions.add({
       template_id: template?.id,
-      name: sessionName,
+      name: sessionName.trim() || 'Workout Session',
       date: currentDate,
-      started_at: new Date(Date.now() - durationMinutes * 60 * 1000).toISOString(),
-      completed_at: new Date().toISOString(),
-      duration_minutes: durationMinutes,
-      rpe,
-      notes,
+      started_at: now,
+      completed_at: now,
+      duration_minutes: 0,
+      rpe: 0,
       exercises,
     });
 
@@ -139,157 +154,143 @@ export const WorkoutSessionModal: React.FC<WorkoutSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/40 backdrop-blur-sm overflow-y-auto">
-      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl p-5 shadow-2xl my-auto max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div>
-            <h3 className="text-base font-extrabold text-slate-900 leading-tight">{sessionName}</h3>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-[11px] font-mono text-slate-500">Date: {currentDate}</span>
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="full-screen-sheet w-full max-w-[430px] bg-cream-100 border border-cream-200 rounded-t-3xl overflow-hidden shadow-2xl max-h-[90dvh] flex flex-col"
+      >
+        {/* Bold Orange Core Theme Header */}
+        <div className="bg-coral text-white px-5 py-4 flex items-center justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <input
+              type="text"
+              value={sessionName}
+              onChange={(e) => setSessionName(e.target.value)}
+              className="w-full text-lg font-extrabold text-white placeholder-white/70 leading-tight bg-transparent focus:outline-none border-b border-transparent focus:border-white/70"
+            />
+            <div className="flex items-center gap-2 mt-1">
+              <span className="text-[11px] font-mono text-white/85">{currentDate}</span>
               {memoryLoaded && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
-                  <Sparkles size={10} /> Pre-filled from Last Session
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-coral bg-white px-2.5 py-0.5 rounded-full shadow-xs">
+                  <Sparkles size={10} /> Pre-filled
                 </span>
               )}
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100">
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors"
+          >
             <X size={18} />
           </button>
         </div>
 
-        {/* Rest Timer Widget */}
-        <div className="py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl my-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono font-semibold">
-            <Timer size={14} className="text-indigo-600" />
-            <span className="text-slate-700">Rest Timer:</span>
-            {timerSeconds !== null ? (
-              <span className="text-amber-700 font-extrabold text-sm tabular-nums">
-                {timerSeconds}s remaining
-              </span>
-            ) : (
-              <span className="text-slate-400 font-normal">Idle</span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 font-mono text-[10px] font-bold">
-            <button
-              onClick={() => setTimerSeconds(60)}
-              className="px-2 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 shadow-xs"
-            >
-              60s
-            </button>
-            <button
-              onClick={() => setTimerSeconds(90)}
-              className="px-2 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 shadow-xs"
-            >
-              90s
-            </button>
-            <button
-              onClick={() => setTimerSeconds(120)}
-              className="px-2 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 shadow-xs"
-            >
-              120s
-            </button>
-            {timerSeconds !== null && (
-              <button
-                onClick={() => setTimerSeconds(null)}
-                className="px-1.5 py-1 text-rose-600 hover:bg-rose-50 rounded ml-1"
+        {/* Exercises List with Larger Orange + White Cards & Reference Visuals */}
+        <div className="min-h-0 overflow-y-auto space-y-3 p-4">
+          {exercises.map((ex, exIdx) => {
+            const refVisual = getExerciseReferenceImage(ex.name);
+            return (
+              <div
+                key={exIdx}
+                className="bg-white border-2 border-coral/20 rounded-3xl p-3.5 shadow-card"
               >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Exercises List */}
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1 my-1">
-          {exercises.map((ex, exIdx) => (
-            <div
-              key={exIdx}
-              className="bg-slate-50 border border-slate-200/90 rounded-xl p-3"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-900 font-mono">{ex.name}</span>
-                <button
-                  onClick={() => handleAddSet(exIdx)}
-                  className="px-2 py-0.5 bg-white hover:bg-indigo-50 border border-slate-200 text-[10px] text-indigo-700 font-mono font-bold rounded flex items-center gap-1 shadow-xs"
-                >
-                  <Plus size={10} /> Add Set
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="grid grid-cols-12 gap-1 text-[9px] font-mono text-slate-500 uppercase font-semibold px-1">
-                  <span className="col-span-2">Set</span>
-                  <span className="col-span-5">Weight (kg)</span>
-                  <span className="col-span-5">Reps</span>
+                <div className="flex items-center gap-3 mb-3">
+                  <img
+                    src={refVisual.imageUrl}
+                    alt={ex.name}
+                    className="w-16 h-16 rounded-2xl border-2 border-coral/25 bg-cream-100 flex-none object-contain p-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <input
+                      type="text"
+                      value={ex.name}
+                      onChange={(e) => handleUpdateExerciseName(exIdx, e.target.value)}
+                      className="w-full text-sm font-extrabold text-ink bg-transparent focus:outline-none border-b border-transparent focus:border-coral"
+                    />
+                    <span className="text-[11px] text-ink-mute block truncate mt-0.5">
+                      {refVisual.cue}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => handleAddSet(exIdx)}
+                    className="px-2.5 py-1.5 bg-coral hover:bg-coral-hover text-white text-[11px] font-bold rounded-xl flex items-center gap-1 shadow-xs flex-none"
+                  >
+                    <Plus size={12} /> Set
+                  </button>
+                  {exercises.length > 1 && (
+                    <button
+                      onClick={() => handleRemoveExercise(exIdx)}
+                      className="p-1.5 text-ink-mute hover:text-rose"
+                      title="Remove exercise"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
 
-                {ex.sets.map((s, sIdx) => (
-                  <div key={sIdx} className="grid grid-cols-12 gap-1 items-center font-mono">
-                    <span className="col-span-2 text-xs text-slate-500 font-bold pl-1">#{s.set_number}</span>
-                    <div className="col-span-5">
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={s.weight_kg}
-                        onChange={(e) =>
-                          handleUpdateSet(exIdx, sIdx, 'weight_kg', parseFloat(e.target.value) || 0)
-                        }
-                        className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900 font-mono font-bold text-center focus:border-indigo-600 focus:outline-none shadow-xs"
-                      />
-                    </div>
-                    <div className="col-span-5">
-                      <input
-                        type="number"
-                        value={s.reps}
-                        onChange={(e) =>
-                          handleUpdateSet(exIdx, sIdx, 'reps', parseInt(e.target.value, 10) || 0)
-                        }
-                        className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900 font-mono font-bold text-center focus:border-indigo-600 focus:outline-none shadow-xs"
-                      />
-                    </div>
+                <div className="space-y-2">
+                  <div className="grid grid-cols-12 gap-2 text-[10px] font-mono text-ink-mute uppercase font-bold px-1">
+                    <span className="col-span-2 text-center">Set</span>
+                    <span className="col-span-5 text-center">Weight (kg)</span>
+                    <span className="col-span-5 text-center">Reps</span>
                   </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
 
-        {/* Duration, RPE, Notes */}
-        <div className="pt-3 border-t border-slate-200 grid grid-cols-2 gap-2 text-xs font-mono mb-3">
-          <div>
-            <label className="text-slate-600 text-[10px] font-semibold uppercase block mb-1">Duration (min)</label>
-            <input
-              type="number"
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(parseInt(e.target.value, 10) || 30)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 font-bold"
-            />
-          </div>
-          <div>
-            <label className="text-slate-600 text-[10px] font-semibold uppercase block mb-1">RPE Intensity (1-10)</label>
-            <input
-              type="number"
-              min="1"
-              max="10"
-              value={rpe}
-              onChange={(e) => setRpe(parseInt(e.target.value, 10) || 8)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-slate-900 font-bold"
-            />
-          </div>
+                  {ex.sets.map((s, sIdx) => (
+                    <div key={sIdx} className="grid grid-cols-12 gap-2 items-center font-mono">
+                      <span className="col-span-2 text-xs text-coral bg-coral-light font-extrabold py-2.5 rounded-xl text-center">
+                        #{s.set_number}
+                      </span>
+                      <div className="col-span-5">
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={s.weight_kg}
+                          onChange={(e) =>
+                            handleUpdateSet(exIdx, sIdx, 'weight_kg', parseFloat(e.target.value) || 0)
+                          }
+                          className="w-full bg-cream-50 border-2 border-cream-200 rounded-xl px-2 py-2 text-sm text-ink font-mono font-extrabold text-center focus:border-coral focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div className="col-span-5">
+                        <input
+                          type="number"
+                          value={s.reps}
+                          onChange={(e) =>
+                            handleUpdateSet(exIdx, sIdx, 'reps', parseInt(e.target.value, 10) || 0)
+                          }
+                          className="w-full bg-cream-50 border-2 border-cream-200 rounded-xl px-2 py-2 text-sm text-ink font-mono font-extrabold text-center focus:border-coral focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={handleAddExercise}
+            className="w-full py-3 bg-white hover:bg-coral-light/40 border-2 border-dashed border-coral/40 rounded-2xl text-xs font-bold text-coral flex items-center justify-center gap-1.5"
+          >
+            <Plus size={15} />
+            <span>Add Exercise</span>
+          </button>
         </div>
 
         {/* Submit */}
-        <button
-          onClick={handleSaveSession}
-          className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-        >
-          <Check size={16} />
-          <span>Complete & Save Workout Session</span>
-        </button>
+        <div className="p-4 pt-2 bg-cream-100 border-t border-cream-200">
+          <button
+            onClick={handleSaveSession}
+            className="w-full py-4 bg-coral hover:bg-coral-hover text-white font-extrabold rounded-2xl text-sm flex items-center justify-center gap-2 transition-colors shadow-fab"
+          >
+            <Check size={18} />
+            <span>Save Workout Session</span>
+          </button>
+        </div>
       </div>
     </div>
   );

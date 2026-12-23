@@ -14,6 +14,30 @@
     "assetBundlePatterns": [
       "**/*"
     ],
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/water.wav",
+            "./assets/sounds/meal.wav",
+            "./assets/sounds/workout.wav",
+            "./assets/sounds/morning.wav",
+            "./assets/sounds/evening.wav"
+          ]
+        }
+      ],
+      "react-native-health-connect",
+      "./plugins/withHealthConnectMainActivity.cjs"
+    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.surya.ayu",
@@ -25,14 +49,20 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFF9F3"
+        "backgroundColor": "#FF5C35"
       },
       "package": "com.surya.ayu",
       "permissions": [
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE",
-        "ACTIVITY_RECOGNITION"
+        "ACTIVITY_RECOGNITION",
+        "POST_NOTIFICATIONS",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ]
     },
     "web": {

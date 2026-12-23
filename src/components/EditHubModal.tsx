@@ -244,11 +244,11 @@ export const EditHubModal: React.FC<EditHubModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[430px] sm:max-w-md h-[88dvh] bg-cream-100 border-t sm:border border-cream-200 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="full-screen-sheet w-full max-w-[430px] max-h-[90dvh] rounded-t-3xl bg-cream-100 shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-4 py-3.5 bg-white border-b border-cream-200 flex items-center justify-between shrink-0">
@@ -295,7 +295,7 @@ export const EditHubModal: React.FC<EditHubModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3 scrollbar-none">
+        <div className="min-h-0 overflow-y-auto px-4 pb-6 space-y-3 scrollbar-none">
           {section === 'meals' && (
             <>
               {/* Quick Add Meal with Column Labels */}

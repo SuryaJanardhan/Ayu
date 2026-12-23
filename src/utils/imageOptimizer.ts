@@ -94,3 +94,29 @@ export function getFoodImageFallback(name: string): string {
   }
   return DEFAULT_FOOD_IMAGES.generic;
 }
+
+/** Combine meal views into one image for single-image vision models. */
+export async function combineMealPhotos(photos: string[]): Promise<string> {
+  if (!photos.length) throw new Error('Add a photo first.');
+  if (photos.length === 1) return photos[0];
+  const images = await Promise.all(photos.map((src) => new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image(); image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Could not prepare one of the photos. Please remove it and add it again.'));
+    image.src = src;
+  })));
+  const columns = Math.min(2, images.length);
+  const rows = Math.ceil(images.length / columns);
+  const cell = 640;
+  const canvas = document.createElement('canvas');
+  canvas.width = columns * cell; canvas.height = rows * cell;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not prepare meal photos.');
+  context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height);
+  images.forEach((image, index) => {
+    const scale = Math.min((cell - 16) / image.width, (cell - 16) / image.height);
+    const width = image.width * scale, height = image.height * scale;
+    context.drawImage(image, (index % columns) * cell + (cell - width) / 2,
+      Math.floor(index / columns) * cell + (cell - height) / 2, width, height);
+  });
+  return canvas.toDataURL('image/jpeg', 0.82);
+}

@@ -1,6 +1,8 @@
+import { getRoutineArtwork } from '../utils/routineImages';
 import React from 'react';
-import { Dumbbell, Activity, Flame, Plus, Clock } from 'lucide-react';
+import { ArrowUpRight, Plus } from 'lucide-react';
 import { WorkoutTemplate, WorkoutSession } from '../types';
+import { getExerciseReferenceImage } from '../utils/exerciseVisuals';
 
 interface TrainScreenProps {
   currentDate: string;
@@ -15,44 +17,37 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({
   templates,
   onOpenSessionModal,
 }) => {
-  const cardStyles = [
-    { gradient: 'from-[#FF5C35] to-[#FF2D75]', icon: Dumbbell },
-    { gradient: 'from-[#2E9BFF] to-[#1B6FD1]', icon: Activity },
-    { gradient: 'from-[#FFB020] to-[#F58A07]', icon: Flame },
-  ];
-
   return (
     <div className="flex flex-col gap-3.5 pb-2">
       {/* Header */}
       <div className="flex justify-between items-center px-1">
         <div>
-          <small className="text-ink-mute text-xs block font-medium">Rest day suggested</small>
+          <small className="text-ink-mute text-xs block font-medium">Choose your routine</small>
           <b className="text-xl font-bold tracking-tight text-ink">Train</b>
         </div>
-        <div className="px-3 py-1 rounded-full bg-coral-light text-coral font-bold text-xs flex items-center gap-1 shadow-xs">
-          <Flame size={14} />
-          <span>3 streak</span>
-        </div>
+        <span className="text-xs text-ink-mute">{sessions.length} logged today</span>
       </div>
 
       {/* Routine Cards (Rendered dynamically from templates) */}
-      <div className="space-y-2.5">
-        {templates.map((tmpl, idx) => {
-          const style = cardStyles[idx % cardStyles.length];
-          const Icon = style.icon;
+      <div className="grid grid-cols-2 gap-3">
+        {templates.map((tmpl) => {
+          const artwork = getRoutineArtwork(tmpl.name, tmpl.category);
           return (
             <button
               key={tmpl.id}
               onClick={() => onOpenSessionModal(tmpl)}
-              className={`w-full h-28 rounded-3xl p-4 bg-gradient-to-br ${style.gradient} text-white flex flex-col justify-end relative overflow-hidden text-left shadow-card hover:opacity-95 active:scale-[0.99] transition-all`}
+              className="group w-full rounded-3xl bg-white text-ink border border-cream-200 overflow-hidden flex flex-col text-left shadow-card hover:border-coral/40 active:scale-[0.98] transition-all"
             >
-              <div className="absolute right-4 top-2 text-white/30">
-                <Icon size={64} strokeWidth={1.5} />
+              <div role="img" aria-label={`${tmpl.name} workout`} className="w-full aspect-square bg-[#FFF9F3]"
+                style={{ backgroundImage: `url(${artwork.imageUrl})`, backgroundSize: '200% 200%', backgroundPosition: artwork.backgroundPosition }} />
+              <div className="w-full p-3 pt-2.5">
+                <div className="flex justify-between items-start gap-1">
+                  <b className="text-base font-bold leading-tight">{tmpl.name}</b>
+                  <ArrowUpRight size={17} className="text-coral shrink-0 mt-0.5" />
+                </div>
+                <small className="block mt-1.5 text-[11px] text-ink-mute font-medium capitalize">{tmpl.exercises.length} exercises · {tmpl.category}</small>
+                <span className="inline-block mt-2 text-[11px] font-bold text-coral">Start session</span>
               </div>
-              <b className="text-lg font-bold leading-tight">{tmpl.name}</b>
-              <small className="text-xs text-white/90 font-medium">
-                {tmpl.exercises.length} exercises · {tmpl.category}
-              </small>
             </button>
           );
         })}
@@ -77,16 +72,28 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({
             {sessions.map((sess) => (
               <div
                 key={sess.id}
-                className="bg-white border border-cream-200 rounded-2xl p-3.5 shadow-card text-xs"
+                className="bg-white border border-cream-200 rounded-2xl p-3.5 shadow-card text-xs space-y-2"
               >
-                <div className="flex justify-between items-center mb-1">
+                <div className="flex justify-between items-center">
                   <b className="text-sm font-bold text-ink">{sess.name}</b>
-                  <span className="text-ink-mute font-mono text-[11px] flex items-center gap-1">
-                    <Clock size={12} /> {sess.duration_minutes}m
+                  <span className="text-ink-mute font-mono text-[11px]">
+                    {sess.exercises.length} exercises
                   </span>
                 </div>
-                <div className="text-[11px] text-ink-mute font-mono">
-                  {sess.exercises.map((e) => e.name).join(' · ')}
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+                  {sess.exercises.map((e, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-1.5 bg-cream-100 border border-cream-200 rounded-xl px-2 py-1 flex-none"
+                    >
+                      <img
+                        src={getExerciseReferenceImage(e.name).imageUrl}
+                        alt={e.name}
+                        className="w-6 h-6 rounded-md object-contain"
+                      />
+                      <span className="text-[11px] font-semibold text-ink">{e.name}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             ))}

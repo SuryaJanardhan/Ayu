@@ -25,3 +25,8 @@ export function shiftDate(dateString: string, deltaDays: number): string {
   const da = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${da}`;
 }
+
+export function formatMealTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+}
